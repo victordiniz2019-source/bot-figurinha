@@ -113,6 +113,24 @@ async function start() {
             dlUrl = api2.data?.result?.download || api2.data?.download;
           } catch {}
         }
+        if(!dlUrl) {
+          try {
+            const api3 = await axios.get('https://api.siputzx.my.id/api/d/ytmp3?url=' + encodeURIComponent(v.url), { timeout: 30000 });
+            dlUrl = api3.data?.data?.dl || api3.data?.dl || api3.data?.result?.download;
+          } catch {}
+        }
+        if(!dlUrl) {
+          try {
+            const api4 = await axios.get('https://api.ryzendesu.vip/api/downloader/ytmp3?url=' + encodeURIComponent(v.url), { timeout: 30000 });
+            dlUrl = api4.data?.url || api4.data?.download || api4.data?.result?.url;
+          } catch {}
+        }
+        if(!dlUrl) {
+          try {
+            const api5 = await axios.get('https://api.agatz.xyz/api/ytmp3?url=' + encodeURIComponent(v.url), { timeout: 30000 });
+            dlUrl = api5.data?.data?.download || api5.data?.download;
+          } catch {}
+        }
         if(!dlUrl) return sock.sendMessage(jid, {text:'API fora do ar, tenta de novo em 1 min!'});
         const resp = await axios.get(dlUrl, { responseType: 'arraybuffer', timeout: 60000 });
         fs.writeFileSync('musica.mp3', Buffer.from(resp.data));
