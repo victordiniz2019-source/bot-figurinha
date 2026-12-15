@@ -1,5 +1,7 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const pino = require('pino');
+const sharp = require('sharp');
+
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth');
   const sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }) });
@@ -25,10 +27,23 @@ async function startBot() {
   sock.ev.on('messages.upsert', async ({ messages }) => {
     const msg = messages[0];
     if (!msg.message || msg.key.fromMe) return;
-    const texto = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
-    console.log('Msg:', texto);
-    if (texto.toLowerCase().trim() === '!figurinha') {
-      await sock.sendMessage(msg.key.remoteJid, { text: 'Manda foto com legenda !figurinha! 📸' });
+    const jid = msg.key.remoteJid;
+    const imgMsg = msg.message.imageMessage;
+    const caption = imgMsg?.caption || msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+    const cmd = caption.toLowerCase().trim();
+    console.log('Msg:', caption);
+    if (imgMsg && (cmd === '!figurinha' || cmd === '!sticker')) {
+      try {
+        await sock.sendMessage(jid, { text: 'Fazendo sua figurinha... ⏳' });
+        const stream = await downloadContentFromMessage(imgMsg, 'image');
+        let buffer = Buffer.from([]);
+        for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]);
+        const webp = await sharp(buffer).resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp().toBuffer();
+        await sock.sendMessage(jid, { sticker: webp });
+        console.log('✅ Figurinha enviada!');
+      } catch (e) { console.log('Erro figurinha:', e.message); await sock.sendMessage(jid, { text: 'Deu erro na figurinha, tenta de novo! 😅' }); }
+    } else if (cmd === '!figurinha' || cmd === '!sticker') {
+      await sock.sendMessage(jid, { text: 'Manda uma foto com a legenda !figurinha que eu transformo! 📸' });
     }
   });
 }
