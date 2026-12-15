@@ -94,6 +94,35 @@ async function start() {
     if (cmd === 'link') { if(!isGroup) return sock.sendMessage(jid, {text:'Só em grupo!'}); try{const c=await sock.groupInviteCode(jid); return sock.sendMessage(jid, {text:'🔗 https://chat.whatsapp.com/'+c});}catch{return sock.sendMessage(jid, {text:'Sem permissão!'});} }
     if (cmd === 'play') {
       if(!query) return sock.sendMessage(jid, {text:'Ex: .play matue 333'});
+      try {
+        await sock.sendMessage(jid, {text:'🎵 Procurando: '+query+'...'});
+        const r = await yts(query);
+        if(!r.videos.length) return sock.sendMessage(jid, {text:'Não achei!'});
+        const v = r.videos[0];
+        await sock.sendMessage(jid, {text:'🎵 *'+v.title+'*\n👤 '+v.author.name+'\nBaixando via API...'});
+        // TENTA API 1
+        let dlUrl = null;
+        try {
+          const api1 = await axios.get('https://api.davidcyriltech.com/download/ytmp3?url=' + encodeURIComponent(v.url), { timeout: 30000 });
+          dlUrl = api1.data?.result?.download_url || api1.data?.download_url || api1.data?.url;
+        } catch {}
+        // TENTA API 2 SE A 1 FALHAR
+        if(!dlUrl) {
+          try {
+            const api2 = await axios.get('https://api.vreden.my.id/api/ytmp3?url=' + encodeURIComponent(v.url), { timeout: 30000 });
+            dlUrl = api2.data?.result?.download || api2.data?.download;
+          } catch {}
+        }
+        if(!dlUrl) return sock.sendMessage(jid, {text:'API fora do ar, tenta de novo em 1 min!'});
+        const resp = await axios.get(dlUrl, { responseType: 'arraybuffer', timeout: 60000 });
+        fs.writeFileSync('musica.mp3', Buffer.from(resp.data));
+        await sock.sendMessage(jid, { audio: fs.readFileSync('musica.mp3'), mimetype: 'audio/mpeg', fileName: v.title + '.mp3' });
+        try { fs.unlinkSync('musica.mp3'); } catch {}
+        return;
+      } catch { return sock.sendMessage(jid, {text:'Erro no play, tenta outra música!'}); }
+    }
+    if (cmd === 'play_old') {
+      if(!query) return sock.sendMessage(jid, {text:'Ex: .play matue 333'});
       try { await sock.sendMessage(jid, {text:'🎵 Procurando: '+query+'...'}); const r=await yts(query); if(!r.videos.length) return sock.sendMessage(jid, {text:'Não achei!'}); const v=r.videos[0]; await sock.sendMessage(jid, {text:`🎵 *${v.title}*\n👤 ${v.author.name}\nBaixando...`}); const file='musica.mp3'; let ok=false; try { await new Promise((res, rej)=>{ const s=ytdl(v.url,{filter:'audioonly',quality:'highestaudio'}); const w=fs.createWriteStream(file); s.pipe(w); w.on('finish',()=>res()); w.on('error',rej); s.on('error',rej); }); ok=true; } catch { try { await baixarComYTDLP(v.url, file); ok=true; } catch {} } if(!ok) return sock.sendMessage(jid, {text:'Não consegui baixar, tenta outra!'}); await sock.sendMessage(jid, { audio: fs.readFileSync(file), mimetype:'audio/mpeg', fileName: v.title+'.mp3' }); try{fs.unlinkSync(file);}catch{} } catch { return sock.sendMessage(jid, {text:'Erro no play!'}); }
     }
     if (cmd === 'pinterest') { if(!query) return sock.sendMessage(jid, {text:'Ex: .pinterest gato fofo'}); try { await sock.sendMessage(jid, {text:'🖼️ Buscando: '+query+'...'}); const res=await axios.get('https://api.unsplash.com/search/photos?query='+encodeURIComponent(query)+'&per_page=3&client_id=DEMO'); const img=res.data.results[0]?.urls?.regular; if(img) await sock.sendMessage(jid, {image:{url:img},caption:'🖼️ '+query}); else await sock.sendMessage(jid, {text:'Não achei!'}); } catch { return sock.sendMessage(jid, {text:'Erro no pinterest!'}); } }
